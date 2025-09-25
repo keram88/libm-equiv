@@ -1,12 +1,46 @@
-name: Run Nvidia-SMI
+name: NiXNaN (build + instrumented tests)
+
 on:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      test-command:
+        description: "Command to run with NiXNaN (prefix not needed)"
+        required: true
+        type: string
+      working-directory:
+        description: "Where to build & run"
+        required: false
+        default: "."
+        type: string
+      use-cuda-injection-path:
+        description: "Use CUDA_INJECTION64_PATH instead of LD_PRELOAD"
+        required: false
+        default: "false"
+        type: string
+
 jobs:
-  run-script:
-  runs-on:
-  group: tj-runner-group
-  labels: tj-runners
-  steps:
-    - name: Run nvidia smi
-      run: |
-        nvidia-smi
+  nixnan:
+    # 💡 Use a runner that truly has an NVIDIA GPU WITH Compute Capability ≥ 8.6
+    # (A10G/L4/A100/H100 etc.). NiXNaN's README requires CUDA 12 + CC ≥ 8.6.
+    # T4 (7.5) from GitHub's GPU hosted runner will NOT meet this requirement.
+    #   - If your org configured a GPU larger runner group, set it here:
+    runs-on:
+      group: gpu-runners   # <-- replace with your org's GPU runner group
+      # or use labels:
+      # labels: ubuntu-22.04-gpu-a100  # example label (yours will differ)
+
+    timeout-minutes: 90
+
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Show GPU and CUDA
+        run: |
+          nvidia-smi 
